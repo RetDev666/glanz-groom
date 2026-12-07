@@ -162,7 +162,7 @@ router.get('/latest', requireAuth, async (req: AuthRequest, res: Response) => {
 router.post('/admin-create', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const {
-      groomerId, date, duration, notes, petName, petBreed, petSize,
+      groomerId, date, duration, notes, petName, petBreed, petSize, petNotes,
       clientFirstName, clientLastName, clientPhone, clientEmail, isBlock, serviceIds, discount,
     } = req.body;
 
@@ -243,13 +243,15 @@ router.post('/admin-create', requireAuth, async (req: AuthRequest, res: Response
           name: petName || 'Dog',
           breed: petBreed || 'Unknown',
           size,
+          notes: petNotes !== undefined ? String(petNotes) : null,
           clientId: client.id,
         }
       });
     } else {
-      const petUpdateData: { breed?: string; size?: string } = {};
+      const petUpdateData: { breed?: string; size?: string; notes?: string } = {};
       if (petBreed && petBreed !== pet.breed) petUpdateData.breed = petBreed;
       if (size !== pet.size) petUpdateData.size = size;
+      if (petNotes !== undefined) petUpdateData.notes = String(petNotes);
       if (Object.keys(petUpdateData).length > 0) {
         pet = await prisma.pet.update({
           where: { id: pet.id },
@@ -838,7 +840,7 @@ router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   const { 
     status, notes, groomerId, date, totalPrice, duration, petPhotoUrl, serviceIds,
     clientFirstName, clientLastName, clientPhone, clientEmail,
-    petName, petBreed, petSize, discount
+    petName, petBreed, petSize, petNotes, discount
   } = req.body;
 
   try {
@@ -873,7 +875,7 @@ router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     }
 
     // Update Pet if provided
-    if (petName !== undefined || petBreed !== undefined || petSize !== undefined) {
+    if (petName !== undefined || petBreed !== undefined || petSize !== undefined || petNotes !== undefined) {
       const nextSize = petSize !== undefined ? normalizeSize(petSize) : appointment.pet.size;
       await prisma.pet.update({
         where: { id: appointment.petId },
@@ -881,6 +883,7 @@ router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
           name: petName !== undefined ? petName : appointment.pet.name,
           breed: petBreed !== undefined ? petBreed : appointment.pet.breed,
           size: nextSize,
+          ...(petNotes !== undefined ? { notes: String(petNotes) } : {}),
         }
       });
       // update local reference to ensure pricing uses new size if updated

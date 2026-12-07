@@ -12,27 +12,6 @@ registerLocale('de', de);
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
-/**
- * Hide finished appointments so the calendar stays scannable.
- * - completed / cancelled: always hidden unless showFinished
- * - today: also hide slots whose end time is already past
- */
-function isAppointmentVisible(apt: Record<string, unknown>, showFinished: boolean): boolean {
-  if (showFinished) return true;
-  const status = String(apt.status || '');
-  if (status === 'completed' || status === 'cancelled') return false;
-
-  const start = new Date(String(apt.date));
-  if (Number.isNaN(start.getTime())) return true;
-  const end = new Date(start.getTime() + (Number(apt.duration) || 0) * 60_000);
-  const now = new Date();
-
-  if (isSameBerlinDay(start, now) && end.getTime() <= now.getTime()) {
-    return false;
-  }
-  return true;
-}
-
 // Generate 30-minute intervals from 10:00 to 20:00
 const HOURS: string[] = [];
 for (let i = 10; i <= 20; i++) {
@@ -206,6 +185,8 @@ function AppointmentDetailModal({
             <p className="font-sans text-label-sm text-on-surface-variant uppercase tracking-widest">{t.calendar.clientAndPet}</p>
             <p className="font-sans text-label-lg text-on-surface">{String(client?.firstName || '')} {String(client?.lastName || '')} — {String(client?.phone || '')}</p>
             <p className="font-sans text-label-md text-on-surface-variant">{String(pet?.name || '')} ({String(pet?.breed || '')}, {String(pet?.size || '').toUpperCase()})</p>
+            {Boolean(pet?.notes) && <p className="text-sm text-amber-900 bg-amber-50 rounded-xl px-3 py-2">📌 {String(pet.notes)}</p>}
+            {Boolean(apt.notes) && <div className="border-t border-outline-variant pt-2 mt-2"><p className="font-sans text-label-sm text-on-surface-variant uppercase tracking-widest">Kommentar zum Termin</p><p className="font-sans text-body-md text-on-surface whitespace-pre-wrap">{String(apt.notes)}</p></div>}
           </div>
 
           {!isBlocked && (
@@ -460,6 +441,7 @@ export function NewAppointmentModal({
     petBreed: editingApt?.pet?.breed || '',
     petSize: editingApt?.pet?.size || 'm',
     notes: editingApt?.notes || '',
+    petNotes: editingApt?.pet?.notes || '',
     serviceIds: editingApt?.services?.map((s:any) => s.serviceId) || ([] as number[]),
     discount: initialDiscount,
     isBlock: editingApt?.status === 'blocked',
@@ -520,6 +502,7 @@ export function NewAppointmentModal({
             petName: chosen.name || '',
             petBreed: chosen.breed || '',
             petSize: chosen.size || 'm',
+            petNotes: chosen.notes || '',
           }
         : {}),
     }));
@@ -763,6 +746,7 @@ export function NewAppointmentModal({
                             petName: p.name || '',
                             petBreed: p.breed || '',
                             petSize: p.size || 'm',
+                            petNotes: p.notes || '',
                           }))
                         }
                         className={`px-3 py-1.5 rounded-full text-sm font-sans border transition-colors ${
@@ -820,7 +804,9 @@ export function NewAppointmentModal({
                   <input type="number" min="0" step="0.01" value={form.discount} onChange={e => setForm({...form, discount: Number(e.target.value)})} className="w-full bg-surface border border-outline rounded-xl px-3 py-2 outline-none" placeholder="0.00" />
                   
                   <label className="block font-sans text-label-sm text-on-surface-variant mb-1 mt-4">Termin-Kommentar</label>
-                  <input type="text" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-surface border border-outline rounded-xl px-3 py-2 outline-none" placeholder="Kommentar zu diesem Termin..." />
+                  <textarea rows={4} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-surface border border-outline rounded-xl px-3 py-2 outline-none resize-y" placeholder="Kommentar zu diesem Termin..." />
+                  <label className="block font-sans text-label-sm text-on-surface-variant mb-1 mt-4">Dauerhafte Notiz zum Tier (z. B. Verhalten)</label>
+                  <textarea rows={3} value={form.petNotes} onChange={e => setForm({...form, petNotes: e.target.value})} className="w-full bg-surface border border-outline rounded-xl px-3 py-2 outline-none resize-y" placeholder="Bleibt für zukünftige Termine erhalten..." />
                 </div>
               </div>
             </>
@@ -868,9 +854,6 @@ export default function CalendarPage() {
   const [selectedApt, setSelectedApt] = useState<Appointment | null>(null);
   const [filterGroomerId, setFilterGroomerId] = useState<number | null>(null);
   const [isGroomerDropdownOpen, setIsGroomerDropdownOpen] = useState(false);
-  /** When false: hide completed/cancelled + today's already-ended slots */
-  const [showFinished, setShowFinished] = useState(false);
-  const [nowTick, setNowTick] = useState(0);
   const [resizeState, setResizeState] = useState<{ aptId: string | number; startY: number; startDuration: number; currentDuration: number } | null>(null);
   // Block HTML5 drag while resizing — otherwise the card "jumps" and duration saves only half the time
   const isResizingRef = useRef(false);
@@ -890,21 +873,7 @@ export default function CalendarPage() {
   const resizeRef = useRef(resizeState);
   resizeRef.current = resizeState;
 
-  // Re-evaluate "ended" appointments every minute while hiding finished
-  useEffect(() => {
-    if (showFinished) return;
-    const id = setInterval(() => setNowTick(n => n + 1), 60_000);
-    return () => clearInterval(id);
-  }, [showFinished]);
-
-  const visibleAppointments = useMemo(
-    () => appointments.filter(a => isAppointmentVisible(a, showFinished)),
-    // nowTick forces re-filter as the day progresses
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [appointments, showFinished, nowTick]
-  );
-
-  const hiddenCount = appointments.length - visibleAppointments.length;
+  const visibleAppointments = appointments;
 
   // Pointer-based resize: works for mouse AND touch (phones)
   useEffect(() => {
@@ -1284,23 +1253,6 @@ export default function CalendarPage() {
 
         {/* Right: Groomer filter + actions */}
         <div className="flex items-center gap-2">
-          {/* Hide/show finished appointments */}
-          <button
-            onClick={() => setShowFinished(v => !v)}
-            title={showFinished ? 'Erledigte ausblenden' : 'Erledigte anzeigen'}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-colors text-white ${
-              showFinished ? 'bg-white/25' : 'bg-white/10 hover:bg-white/20'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[16px]">
-              {showFinished ? 'visibility' : 'visibility_off'}
-            </span>
-            <span className="text-sm font-medium hidden sm:inline">
-              {showFinished ? 'Alle' : 'Aktiv'}
-              {!showFinished && hiddenCount > 0 ? ` (−${hiddenCount})` : ''}
-            </span>
-          </button>
-
           {/* Groomer filter */}
           <div className="relative flex items-center">
             <button 

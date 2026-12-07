@@ -16,7 +16,7 @@ router.get('/', async (_req: Request, res: Response) => {
     }
 
     const services = await prisma.service.findMany({
-      where: { isActive: true },
+      where: { isActive: true, category: 'addon' },
       orderBy: [{ category: 'asc' }, { priceM: 'asc' }],
     });
 
