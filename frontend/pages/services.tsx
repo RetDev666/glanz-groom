@@ -172,7 +172,7 @@ export default function ServicesPage({ initialServices, initialSettings }: { ini
 
   const generateTabServices = (sizeKey: string): any => {
     if (dbServices.length === 0) {
-      return { ...(categoriesData.find(c => c.id === sizeKey) || categoriesData[2]), mainServices: [] };
+      return categoriesData.find(c => c.id === sizeKey) || categoriesData[2];
     }
 
     const isUk = locale === 'uk-UA';
@@ -303,6 +303,66 @@ export default function ServicesPage({ initialServices, initialSettings }: { ini
           </div>
 
           <div className="flex flex-col gap-16">
+            {/* LUXURY PACKAGES GRID */}
+            <div>
+              <div className="flex items-center gap-4 mb-8">
+                <div className="w-10 h-10 rounded-2xl bg-red-50 flex items-center justify-center text-red-500">
+                  <span className="material-symbols-outlined">diamond</span>
+                </div>
+                <h3 className="font-display text-2xl font-bold text-gray-900">{t.services.mainPackages}</h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {activeData.mainServices.map((svc: any) => {
+                  const isSelected = selectedServices.includes(svc.name);
+                  const displayName = locale === 'en' ? (svc as any).nameEn : svc.name;
+                  const displayDuration = locale === 'en' ? `${svc.duration} min` : `${svc.duration} Min`;
+                  return (
+                    <div
+                      key={svc.id}
+                      onClick={() => toggleService(svc.name)}
+                      className={`group cursor-pointer rounded-[2rem] p-6 md:p-8 flex flex-col transition-all duration-500 relative overflow-hidden bg-white ${
+                        isSelected
+                          ? 'shadow-[0_20px_40px_rgba(220,38,38,0.15)] ring-2 ring-red-500 -translate-y-1'
+                          : 'shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-gray-100 hover:shadow-[0_10px_30px_rgba(0,0,0,0.08)] hover:-translate-y-1'
+                      }`}
+                    >
+                      {isSelected && <div className="absolute top-0 right-0 w-32 h-32 bg-red-400/20 rounded-full blur-3xl" />}
+
+                      <div className="flex justify-between items-start mb-6 relative z-10">
+                        <div>
+                          <h4 className="font-display font-bold text-gray-900 text-xl leading-tight mb-2">{displayName}</h4>
+                          {svc.description && (
+                            <p className="font-sans text-sm text-gray-500 leading-relaxed max-w-sm">
+                              {svc.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors duration-300 ${
+                          isSelected ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-400 group-hover:bg-red-50 group-hover:text-red-400'
+                        }`}>
+                          <span className="material-symbols-outlined text-[18px]">
+                            {isSelected ? 'check' : 'add'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-auto flex items-end justify-between relative z-10 pt-4 border-t border-gray-100">
+                        <div className="flex flex-col">
+                          <span className="font-sans text-[10px] uppercase tracking-wider text-gray-400 font-semibold mb-1">{t.services.cost}</span>
+                          <span className="font-display font-bold text-gray-900 text-2xl">{svc.price}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 rounded-lg text-gray-500">
+                          <span className="material-symbols-outlined text-[14px]">schedule</span>
+                          <span className="font-sans text-xs font-semibold">{displayDuration}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* SPA ADDONS GRID */}
             <div>
               <div className="flex items-center gap-4 mb-8">
